@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: photos
+    // Document ID: auto-generated
+    // Fields:
+    //   - imageUrl: string (required, max 1MB) - Base64 encoded image
+    //   - uploaderName: string (required, max 50 chars) - Guest name
+    //   - status: string (required, 'pending' | 'approved' | 'rejected')
+    //   - createdAt: timestamp (required)
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "tereza.kropackova@davame.com" && request.auth.token.email_verified == true);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidPhoto() {
+      return hasOnlyAllowedFields(['imageUrl', 'uploaderName', 'status', 'createdAt']) &&
+             hasRequiredFields(['imageUrl', 'uploaderName', 'status', 'createdAt']) &&
+             request.resource.data.imageUrl is string &&
+             request.resource.data.imageUrl.size() < 1000000 && // < 1MB
+             request.resource.data.imageUrl.matches('^data:image/.*') &&
+             request.resource.data.uploaderName is string &&
+             request.resource.data.uploaderName.size() > 0 &&
+             request.resource.data.uploaderName.size() <= 50 &&
+             request.resource.data.status == 'pending' &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidPhotoUpdate() {
+      return hasOnlyAllowedFields(['imageUrl', 'uploaderName', 'status', 'createdAt']) &&
+             hasRequiredFields(['imageUrl', 'uploaderName', 'status', 'createdAt']) &&
+             request.resource.data.imageUrl == resource.data.imageUrl &&
+             request.resource.data.uploaderName == resource.data.uploaderName &&
+             request.resource.data.createdAt == resource.data.createdAt &&
+             request.resource.data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidRSVP() {
+      return hasOnlyAllowedFields(['name', 'attendance', 'diet', 'song', 'game', 'team', 'message', 'createdAt']) &&
+             hasRequiredFields(['name', 'attendance', 'createdAt']) &&
+             request.resource.data.name is string &&
+             request.resource.data.name.size() > 0 &&
+             request.resource.data.name.size() <= 100 &&
+             request.resource.data.attendance in ['yes', 'no'] &&
+             (!('diet' in request.resource.data) || (request.resource.data.diet is string && request.resource.data.diet.size() <= 500)) &&
+             (!('song' in request.resource.data) || (request.resource.data.song is string && request.resource.data.song.size() <= 200)) &&
+             (!('game' in request.resource.data) || request.resource.data.game in ['yes', 'no', '']) &&
+             (!('team' in request.resource.data) || request.resource.data.team in ['groom', 'bride', '']) &&
+             (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 2000)) &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    match /photos/{photoId} {
+      // Anyone can read approved photos. Admins can read all photos.
+      allow read: if resource.data.status == 'approved' || isAdmin();
+      
+      // Anyone can upload a photo (status must be 'pending')
+      allow create: if isValidPhoto();
+      
+      // Only admins can update (approve/reject) or delete
+      allow update: if isAdmin() && isValidPhotoUpdate();
+      allow delete: if isAdmin();
+    }
+
+    match /rsvps/{rsvpId} {
+      // Only admins can read RSVPs
+      allow read: if isAdmin();
+      
+      // Anyone can submit an RSVP
+      allow create: if isValidRSVP();
+      
+      // Only admins can delete or update
+      allow update, delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "entities": {
+    "Photo": {
+      "title": "Photo",
+      "description": "A photo uploaded by a guest.",
+      "type": "object",
+      "properties": {
+        "imageUrl": {
+          "type": "string",
+          "description": "Base64 encoded image data URL."
+        },
+        "uploaderName": {
+          "type": "string",
+          "description": "Name of the guest who uploaded the photo."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Moderation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of upload."
+        }
+      },
+      "required": ["imageUrl", "uploaderName", "status", "createdAt"]
+    },
+    "RSVP": {
+      "title": "RSVP",
+      "description": "A guest's RSVP response.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "attendance": { "type": "string", "enum": ["yes", "no"] },
+        "diet": { "type": "string" },
+        "song": { "type": "string" },
+        "game": { "type": "string", "enum": ["yes", "no", ""] },
+        "team": { "type": "string", "enum": ["groom", "bride", ""] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "attendance", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/Photo" },
+      "description": "Collection of guest uploaded photos."
+    },
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RSVP" },
+      "description": "Collection of RSVP responses."
+    }
+  }
+}
